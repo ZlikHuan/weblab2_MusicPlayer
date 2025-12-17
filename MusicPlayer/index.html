@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="./icon/音乐播放器.svg" type="image/svg+xml">
+    <title>音乐播放器</title>
+    <link rel="stylesheet" href="./css/index.css" />
+  </head>
+  <body background="./img/bg0.png">
+    <!-- 上半部分 -->
+    <div class="upper-container">
+      <!-- 唱片 -->
+      <div class="record-container">
+        <div class="record-bg">
+          <div class="record-img"></div>
+        </div>
+      </div>
+      <!-- 右边的歌曲名 -->
+      <div class="introduction-container">
+        <div class="music-title">音乐名称</div>
+        <div class="author-container">
+          作者：
+          <span class="author-name">姓名</span>
+        </div>
+      </div>
+    </div>
+    <!-- 下半部分 -->
+    <div class="bottom-container">
+      <!-- 进度条 -->
+      <div class="progress">
+        <div class="progress-bar"></div>
+        <div class="progress-thumb"></div>
+      </div>
+      <!-- 控件部分 -->
+      <div class="controls">
+        <!-- 左 -->
+        <div class="left">
+          <span class="played-time">00:00</span>
+          &nbsp;/&nbsp;
+          <span class="audio-time">00:00</span>
+        </div>
+        <!-- 中 -->
+        <div class="center">
+          <div id="playMode" class="center-icon"></div>
+          <div id="before-music" class="center-icon"></div>
+          <div id="playPause" class="center-icon"></div>
+          <div id="last-music" class="center-icon"></div>
+          <div id="volumn" class="center-icon"></div>
+          <!-- 音量进度条 -->
+          <input type="range" id="volumn-togger" value="70" min="0" max="100" step="1" />
+        </div>
+        <!-- 右 -->
+        <div class="right">
+          <!-- MV -->
+          <div id="MV" class="bottom-icon"></div>
+          <!-- 倍速 -->
+          <div id="speed">1.0X</div>
+          <!-- 列表 -->
+          <div id="list" class="bottom-icon"></div>
+        </div>
+      </div>
+    </div>
+    <script src="./js/player.js"></script>
+    <script src="./js/playlist.js"></script>
+    <script>
+      /**
+       * 获取URL参数
+       * @param {string} name - 参数名称
+       * @returns {string} 参数值
+       */
+      function getUrlParameter(name) {
+        name = name.replace(/[\\[]/, '\\[').replace(/[\\]]/, '\\]');
+        var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
+        var results = regex.exec(window.location.search);
+        return results === null ? '' : decodeURIComponent(results[1].replace(/\\+/g, ' '));
+      }
+      
+      // 页面加载完成后检查URL参数
+      document.addEventListener('DOMContentLoaded', function() {
+        // 获取URL中的歌曲索引参数
+        const indexParam = getUrlParameter('index');
+        if (indexParam && window.musicPlayer) {
+          const index = parseInt(indexParam);
+          // 确保索引有效
+          if (!isNaN(index) && index >= 0 && index < window.musicPlayer.tracks.length) {
+            // 设置当前播放的歌曲索引
+            window.musicPlayer.currentTrackIndex = index;
+            // 加载对应歌曲
+            window.musicPlayer.loadTrack(index);
+          }
+        }
+      });
+    </script>
+  </body>
+</html>

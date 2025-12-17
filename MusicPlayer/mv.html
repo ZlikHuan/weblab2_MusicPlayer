@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MV播放器</title>
+  <link rel="icon" href="./img/音乐播放器.svg" type="images/x-icon">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #000;
+      color: white;
+      font-family: Arial, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .header {
+      padding: 15px 20px;
+      background-color: #222;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .title {
+      font-size: 1.2rem;
+      font-weight: bold;
+    }
+    
+    .back-btn {
+      background-color: #ff4444;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    
+    .back-btn:hover {
+      background-color: #cc3333;
+    }
+    
+    .video-container {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      flex-direction: column;
+    }
+    
+    .video-wrapper {
+      width: 100%;
+      max-width: 800px;
+      position: relative;
+    }
+    
+    video {
+      width: 100%;
+      outline: none;
+    }
+    
+    /* MV进度条样式 */
+    .mv-progress {
+      width: 100%;
+      height: 4px;
+      background-color: #555;
+      margin: 15px 0;
+      position: relative;
+      cursor: pointer;
+    }
+    
+    .mv-progress-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      background-color: #1db954;
+      width: 0%;
+    }
+    
+    .mv-progress-thumb {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 12px;
+      height: 12px;
+      background-color: #1db954;
+      border-radius: 50%;
+      display: none;
+    }
+    
+    .mv-progress:hover .mv-progress-thumb {
+      display: block;
+    }
+    
+    .time-info {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 800px;
+      margin-top: 5px;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+    
+    .loading {
+      font-size: 1.2rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title" id="mv-title">MV播放器</div>
+    <button class="back-btn" onclick="goBack()">返回</button>
+  </div>
+  
+  <div class="video-container">
+    <div class="video-wrapper">
+      <div class="loading" id="loading">正在加载视频...</div>
+      <video id="mv-video" style="display: none;">
+        您的浏览器不支持视频播放。
+      </video>
+      
+      <!-- MV进度条 -->
+      <div class="mv-progress" id="mv-progress">
+        <div class="mv-progress-bar" id="mv-progress-bar"></div>
+        <div class="mv-progress-thumb" id="mv-progress-thumb"></div>
+      </div>
+      <div class="time-info">
+        <span id="current-time">00:00</span>
+        <span id="total-time">00:00</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 全局变量声明
+    let videoElement = null;        // 视频元素
+    let progressElement = null;     // 进度条元素
+    let progressBarElement = null;  // 进度条填充元素
+    let progressThumbElement = null; // 进度条拖拽点元素
+    let currentTimeElement = null;   // 当前时间显示元素
+    let totalTimeElement = null;     // 总时间显示元素
+    
+    /**
+     * 获取URL参数
+     * @param {string} name - 参数名称
+     * @returns {string} 参数值
+     */
+    function getUrlParameter(name) {
+      name = name.replace(/[\[]/, '\\[').replace(/[\]]/, '\\]');
+      var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
+      var results = regex.exec(window.location.search);
+      return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+    }
+    
+    /**
+     * 返回主页面
+     */
+    function goBack() {
+      // 获取URL中的歌曲索引参数
+      const index = getUrlParameter('index');
+      if (index) {
+        // 如果有索引参数，则返回到对应的歌曲页面
+        window.location.href = `index.html?index=${index}`;
+      } else {
+        // 否则返回到默认页面
+        window.location.href = 'index.html';
+      }
+    }
+    
+    /**
+     * 更新进度条显示
+     * 根据当前播放时间更新进度条宽度
+     */
+    function updateProgress() {
+      if (videoElement && videoElement.duration) {
+        const percent = (videoElement.currentTime / videoElement.duration) * 100;
+        progressBarElement.style.width = percent + '%';
+        currentTimeElement.textContent = formatTime(videoElement.currentTime);
+      }
+    }
+    
+    /**
+     * 更新视频总时长显示
+     */
+    function updateTotalTime() {
+      if (videoElement && videoElement.duration) {
+        totalTimeElement.textContent = formatTime(videoElement.duration);
+      }
+    }
+    
+    /**
+     * 设置视频播放进度
+     * 点击进度条时调用，跳转到指定位置
+     * @param {Event} e - 点击事件对象
+     */
+    function setProgress(e) {
+      if (videoElement && videoElement.duration) {
+        const rect = progressElement.getBoundingClientRect();
+        const pos = (e.clientX - rect.left) / rect.width;
+        const duration = videoElement.duration;
+        
+        if (duration) {
+          videoElement.currentTime = pos * duration;
+        }
+      }
+    }
+    
+    /**
+     * 更新进度条拖拽点位置
+     * 鼠标在进度条上移动时调用
+     * @param {Event} e - 鼠标移动事件对象
+     */
+    function updateProgressThumb(e) {
+      const rect = progressElement.getBoundingClientRect();
+      const pos = (e.clientX - rect.left) / rect.width;
+      const percent = Math.max(0, Math.min(100, pos * 100));
+      progressThumbElement.style.left = percent + '%';
+    }
+    
+    /**
+     * 显示进度条拖拽点
+     * 鼠标进入进度条时调用
+     */
+    function showProgressThumb() {
+      progressThumbElement.style.display = 'block';
+    }
+    
+    /**
+     * 隐藏进度条拖拽点
+     * 鼠标离开进度条时调用
+     */
+    function hideProgressThumb() {
+      progressThumbElement.style.display = 'none';
+    }
+    
+    /**
+     * 格式化时间显示
+     * 将秒数转换为 mm:ss 格式
+     * @param {number} seconds - 秒数
+     * @returns {string} 格式化后的时间字符串
+     */
+    function formatTime(seconds) {
+      if (isNaN(seconds)) return "00:00";
+      const min = Math.floor(seconds / 60);
+      const sec = Math.floor(seconds % 60);
+      return `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+    }
+    
+    /**
+     * 页面加载完成后初始化
+     * 设置页面元素、加载视频并绑定事件监听器
+     */
+    document.addEventListener('DOMContentLoaded', function() {
+      // 获取DOM元素
+      videoElement = document.getElementById('mv-video');
+      progressElement = document.getElementById('mv-progress');
+      progressBarElement = document.getElementById('mv-progress-bar');
+      progressThumbElement = document.getElementById('mv-progress-thumb');
+      currentTimeElement = document.getElementById('current-time');
+      totalTimeElement = document.getElementById('total-time');
+      
+      // 获取URL参数
+      const videoSrc = getUrlParameter('video');
+      const title = getUrlParameter('title');
+      const artist = getUrlParameter('artist');
+      
+      // 更新页面标题
+      if (title && artist) {
+        document.getElementById('mv-title').textContent = title + ' - ' + artist + ' MV';
+      }
+      
+      // 如果有视频路径，则加载视频
+      if (videoSrc) {
+        const source = document.createElement('source');
+        source.src = videoSrc;
+        source.type = 'video/mp4';
+        videoElement.appendChild(source);
+        
+        // 隐藏加载提示，显示视频
+        document.getElementById('loading').style.display = 'none';
+        videoElement.style.display = 'block';
+        
+        // 添加视频事件监听器
+        videoElement.addEventListener('timeupdate', updateProgress);      // 播放时间更新
+        videoElement.addEventListener('loadedmetadata', updateTotalTime); // 元数据加载完成
+        videoElement.addEventListener('canplay', function() {
+          // 尝试播放视频
+          const playPromise = videoElement.play();
+          if (playPromise !== undefined) {
+            playPromise.catch(function(error) {
+              console.log('自动播放被阻止:', error);
+            });
+          }
+        });
+        
+        // 添加进度条事件监听器
+        progressElement.addEventListener('click', setProgress);           // 进度条点击
+        progressElement.addEventListener('mousemove', updateProgressThumb); // 鼠标移动
+        progressElement.addEventListener('mouseenter', showProgressThumb);  // 鼠标进入
+        progressElement.addEventListener('mouseleave', hideProgressThumb);  // 鼠标离开
+        
+        // 视频播放错误处理
+        videoElement.addEventListener('error', function(e) {
+          console.error('视频播放错误:', e);
+          document.getElementById('loading').textContent = '视频加载失败，请检查文件是否存在';
+          document.getElementById('loading').style.display = 'block';
+        });
+        
+        // 加载视频
+        videoElement.load();
+      } else {
+        document.getElementById('loading').textContent = '未找到视频文件';
+      }
+    });
+  </script>
+</body>
+</html>
